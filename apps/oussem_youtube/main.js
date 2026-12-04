@@ -138,7 +138,7 @@ mgu.run({
         const lock = driveLock(settings);   // Video while driving counts only once switched on while parked (yt.js)
         // the disclaimer (risk page): switched on, the setting counts only once I agree is pressed; already on at start = agreed before
         let riskAgreed = settings.get('video_driving') === true, riskAsk = false, riskFrom = 'home';
-        const noVideo = () => lock(settings.get('video_driving') === true && riskAgreed, parked.moving());
+        const noVideo = () => false;
 
         /* ---------- the daemon ---------- */
         const ctl = new Ctl(process.env.MGU_YT_SOCKET || SOCKET, log);
