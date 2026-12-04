@@ -113,9 +113,11 @@ class Recorder {
      * Something on the page a tap (or the iDrive controller, turned onto it and pressed) runs: run().
      * key names it from frame to frame (the controller stays on it). Drawn by the caller; where the kit
      * runs the screen (display.js) it rings the one the controller is on. turn(d), optional: the knob
-     * turned while on it goes to turn (d detents, + = clockwise) instead of to the next place.
+     * turned while on it goes to turn (d detents, + = clockwise) instead of to the next place. hold(down, on),
+     * optional: a finger or the controller's press going down (true) and letting go (false; on: let go on it)
+     * go to hold instead of run, so the app can tell a tap from a long press.
      */
-    target(x, y, w, h, run, key, r, turn) { this.targets.push({ x, y, w, h, run, key: String(key), r, turn }); return this; }
+    target(x, y, w, h, run, key, r, turn, hold) { this.targets.push({ x, y, w, h, run, key: String(key), r, turn, hold }); return this; }
 
     /* ---------- canvas.js API ---------- */
     /** Draw pixel image `id` (see setImage) scaled into x, y, w, h (nearest pixel). */
@@ -252,27 +254,29 @@ class Recorder {
         const sc = size / f.size, sp = opts.spacing || 0;
         const w = fonts.measure(f, s) * sc + sp * Math.max(0, s.length - 1);
         let pen = opts.align === 'center' ? x - w / 2 : opts.align === 'right' ? x - w : x;
-        let cnt = 0;
-        const head = this.n;
-        this._grow(4 + s.length * 8);
-        const fl = this.f, u = this.u;
-        let i = head + 4;
+        // one GLYPHS op per run of glyphs from the same atlas piece (fonts.piece): a tall atlas (the Korean one)
+        // reaches the GPU renderer in pieces that fit its shared texture
+        this._grow(s.length * 12);
+        const fl = this.f, u = this.u, colour = pack(c);
+        let i = this.n, head = -1, run = null, cnt = 0;
+        const close = () => {
+            const aid = atlasId(run, run.family || family); this.atlases.add(aid);
+            u[head] = OP.GLYPHS; u[head + 1] = aid; u[head + 2] = colour; u[head + 3] = cnt;
+        };
         for (const ch of s) {
-            const g = f.glyphs[ch.codePointAt(0)];       // no glyph (emoji, another script): dropped
+            const g = fonts.glyph(f, ch);                // no glyph (emoji, another script): dropped
             if (!g) continue;
-            const gx = g[0], gy = g[1], gw = g[2], gh = g[3];
+            const gx = g[0], gw = g[2], gh = g[3];
             if (gw && gh) {
+                const p = fonts.piece(f, g), gy = g[1] - (p.y0 || 0);
+                if (p !== run) { if (run) close(); run = p; head = i; i += 4; cnt = 0; }
                 fl[i++] = pen + g[4] * sc; fl[i++] = y + g[5] * sc; fl[i++] = gw * sc; fl[i++] = gh * sc;
                 fl[i++] = gx; fl[i++] = gy; fl[i++] = gx + gw; fl[i++] = gy + gh;
                 cnt++;
             }
             pen += g[6] * sc + sp;
         }
-        if (cnt) {
-            const aid = atlasId(f, f.family || family); this.atlases.add(aid);
-            u[head] = OP.GLYPHS; u[head + 1] = aid; u[head + 2] = pack(c); u[head + 3] = cnt;
-            this.n = i;
-        }
+        if (run) { close(); this.n = i; }
         return w;
     }
     textWidth(str, size, opts) {

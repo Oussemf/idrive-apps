@@ -1,8 +1,8 @@
 {
   "id": "oussem_youtube",
   "title": "YouTube",
-  "description": "Unofficial YouTube client: search, accounts, video and audio on iDrive 7.",
-  "version": "0.3.9",
+  "description": "Video in the car: an unofficial client for YouTube. Your Home, Subscriptions, Watch later, History and playlists (signed in on the car), search, channels and chapters; the sound through the car's media player, the picture only while parked (a podcast view while driving). Needs the jap-ridetube-d tool.",
+  "version": "0.7.1",
   "license": "GPL-3.0-or-later",
   "vendor": "custom",
   "loggingId": "OAA6",
@@ -13,6 +13,22 @@
     },
     "de.bmw.infotainment.vehicle.CDS": {
       "statusBattery2": "rs"
+    },
+    "de.bmw.infotainment.controlelements.SteeringWheelPushButton": {
+      "statusSearchSwitch1": "rs",
+      "_optional": "the steering wheel's next / previous"
+    },
+    "de.bmw.infotainment.controlelements.FrontCCU": {
+      "ccsControlTouchCCU": "w",
+      "_optional": "touch mode on the controller's touchpad while YouTube shows (two fingers scroll)"
+    },
+    "de.bmw.infotainment.ControllerElements": {
+      "ZBETouchFrontSide": "rs"
+    },
+    "org.genivi.am.commandinterface.CommandControl": {
+      "_instances": "1",
+      "_methods": ["getListMainSinks", "getListMainSinkSoundProperties"],
+      "_broadcasts": ["volumeChanged", "sinkMuteStateChanged", "mainSinkSoundPropertyChanged", "sinkNotification"]
     }
   },
   "screens": [
@@ -21,6 +37,7 @@
       "kind": "canvas",
       "title": "YouTube",
       "hmi": false,
+      "fill": true,
       "bg": "#0f0f0f",
       "buttons": [
         [
@@ -68,6 +85,16 @@
         ],
         [
           "button",
+          "BTN_CLOSE",
+          "Close video"
+        ],
+        [
+          "button",
+          "BTN_REPEAT",
+          "Repeat off"
+        ],
+        [
+          "button",
           "BTN_RESULTS",
           "Results"
         ],
@@ -85,6 +112,21 @@
           "button",
           "BTN_WL",
           "Watch later"
+        ],
+        [
+          "button",
+          "BTN_PL",
+          "Playlists"
+        ],
+        [
+          "button",
+          "BTN_HIST",
+          "History"
+        ],
+        [
+          "button",
+          "BTN_LIB",
+          "Library"
         ],
         [
           "button",
@@ -122,6 +164,21 @@
           "Sign in"
         ],
         [
+          "button",
+          "BTN_HEALTH",
+          "Health check"
+        ],
+        [
+          "button",
+          "BTN_REMOTE",
+          "Phone remote"
+        ],
+        [
+          "button",
+          "BTN_LOGS",
+          "Send logs to the developer"
+        ],
+        [
           "text",
           "MAIN_SB",
           "Skip data: SponsorBlock (sponsor.ajay.app), CC BY-NC-SA 4.0"
@@ -130,6 +187,58 @@
     }
   ],
   "settings": [
+    {
+      "key": "language",
+      "label": "Language",
+      "type": "choice",
+      "default": "auto",
+      "options": [
+        [
+          "auto",
+          "Auto"
+        ],
+        [
+          "en",
+          "English"
+        ],
+        [
+          "fr",
+          "Français"
+        ],
+        [
+          "nl",
+          "Nederlands"
+        ],
+        [
+          "de",
+          "Deutsch"
+        ],
+        [
+          "es",
+          "Español"
+        ],
+        [
+          "it",
+          "Italiano"
+        ],
+        [
+          "pt",
+          "Português"
+        ],
+        [
+          "ru",
+          "Русский"
+        ],
+        [
+          "zh-CN",
+          "中文"
+        ],
+        [
+          "ko",
+          "한국어"
+        ]
+      ]
+    },
     {
       "key": "fill",
       "label": "Fill the screen (crops the video; off: black side bars)",
@@ -162,8 +271,26 @@
       ]
     },
     {
+      "key": "repeat",
+      "label": "Repeat: play the video again when it ends",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "video_driving",
+      "label": "Video while driving - at your own risk, only for a car coded for video in motion (passengers); takes effect once parked",
+      "type": "bool",
+      "default": false
+    },
+    {
       "key": "members",
       "label": "Show members-only videos",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "shorts",
+      "label": "Show Shorts",
       "type": "bool",
       "default": false
     },
@@ -286,6 +413,42 @@
           "Off"
         ]
       ]
+    },
+    {
+      "key": "auto_download",
+      "label": "Download new Subscriptions videos on Wi-Fi (deleted once watched)",
+      "type": "choice",
+      "default": "0",
+      "options": [
+        [
+          "0",
+          "Off"
+        ],
+        [
+          "3",
+          "3 newest"
+        ],
+        [
+          "5",
+          "5 newest"
+        ],
+        [
+          "10",
+          "10 newest"
+        ]
+      ]
+    },
+    {
+      "key": "ytdlp_auto",
+      "label": "Update yt-dlp by itself: the newest release, looked for daily (off: the one in this YouTube service)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "store_proxy",
+      "label": "Use the MGU Store's proxy when one is set there (Settings → Proxy in the Store; off: direct)",
+      "type": "bool",
+      "default": false
     },
     {
       "key": "battery",

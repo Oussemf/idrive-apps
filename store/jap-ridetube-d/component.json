@@ -1,38 +1,74 @@
 {
   "id": "jap-ridetube-d",
   "kind": "tool",
-  "version": "0.3.9",
-  "title": "RideTube service",
-  "description": "The car side of RideTube, an unofficial client for YouTube: yt-dlp (from its official release, run in mgu-python) fetches as the daemon's own internet uid; search, feeds and thumbnails on the car (jap-node22); audio through the BMW MediaPlayer, video decoded by ytdec into the mgu-render video layer; TV device sign-in; controlled by the RideTube app over /run/jap-ridetube-d/ctl.sock",
+  "version": "0.5.12",
+  "title": "YouTube service",
+  "description": "The car side of the unofficial YouTube app: yt-dlp (from its official release, run in mgu-python) fetches as the daemon's own internet uid; search, feeds and thumbnails on the car (jap-node22); audio through the BMW MediaPlayer, video decoded by ytdec into the mgu-render video layer; TV device sign-in; controlled by the YouTube app over /run/jap-ridetube-d/ctl.sock",
   "files": [
     {
       "path": "ytd.js",
       "mode": "0644",
-      "sha256": "612e863d6964bc91679dbd4b2ec5357fd3ab2b07674c9663c4ccc9a081e61be0",
+      "sha256": "5165653a7d9bd3ca3df964819258c53c8656fcefb894827eef6456f9946f5eb6",
       "from": "files/ytd.js"
+    },
+    {
+      "path": "health.js",
+      "mode": "0644",
+      "sha256": "a26ebb4aea1461dca9b6a2e057f4031099825d54b551f4227f8f0e5111713a47",
+      "from": "files/health.js"
+    },
+    {
+      "path": "proxy.js",
+      "mode": "0644",
+      "sha256": "e89387944d01a9fcdf647c0c3bd29f1215352973a2f52ef5a0f81c0f42f52d35",
+      "from": "files/proxy.js"
+    },
+    {
+      "path": "remote.js",
+      "mode": "0644",
+      "sha256": "ee9f5f2ca258f111a43803db376d25eb76caa40428b09f38db0ea07ab3f3dd35",
+      "from": "files/remote.js"
+    },
+    {
+      "path": "remote.html",
+      "mode": "0644",
+      "sha256": "65ec9f51d40220175a150849e003a7c16dbde04faef9049c1e6381abbd212415",
+      "from": "files/remote.html"
+    },
+    {
+      "path": "remote-strings.json",
+      "mode": "0644",
+      "sha256": "0ee3d11b7b8716b3d33a3f120495c080eac96db64869859d636f59d3ea9b0e2c",
+      "from": "files/remote-strings.json"
     },
     {
       "path": "ytdec",
       "mode": "0755",
-      "sha256": "15a9c75d2a19e3cafda3f5a8d0f7eb706a12c90ca90f5b60f1253d25749dd2eb",
+      "sha256": "8c42bc7cd6f9b99f3523014bfcb7d50e387c3dc04ec440897a545784daee20c1",
       "from": "files/ytdec"
     },
     {
       "path": "ytfetch.py",
       "mode": "0644",
-      "sha256": "270fef8252ccd0ac3c47cf3727c9f2915f196590f34f0e0771b3bfd7fc897dc2",
+      "sha256": "c3c5e7c971d5dea2efc59da4bd9ff474c90eedc4ed8c978c009b0cdd07d976c8",
       "from": "files/ytfetch.py"
     },
     {
       "path": "ytdlp.pyz",
       "mode": "0644",
-      "sha256": "9e4e1be29d4f2cfef2ed34f63445be6c8d26d7e3452559eaf7b0cf62b65cbddc",
+      "sha256": "b9f54df8cac6a00255050968e6355ab50b4a296401a1fcf2390eec7213649940",
       "from": "files/ytdlp.pyz"
+    },
+    {
+      "path": "oapgen.js",
+      "mode": "0644",
+      "sha256": "538ed45c9a637734e1cc0cf7fe65a731cf9ba7bc46cc801b60cd648ede2c8ea2",
+      "from": "files/oapgen.js"
     },
     {
       "path": "thumb.js",
       "mode": "0644",
-      "sha256": "da719a05013d468008b930331c733155476358e5edc716ec765f7e869b075cc3",
+      "sha256": "87045fad39ea83b3e1a6317ad478f5bfb6272fe76b9f28f8d3f8a9ece2c1a8c5",
       "from": "files/thumb.js"
     },
     {
@@ -62,7 +98,7 @@
     {
       "path": "THIRD_PARTY_LICENSES",
       "mode": "0644",
-      "sha256": "521e6534308124a8935a9612c9288cbf892ac18ece1aa9d77551250f9540f6a1",
+      "sha256": "75f3a6cd85e0248679b535ae0f5589c0c3464ff491d69f06ed66e32c99c69f67",
       "from": "files/THIRD_PARTY_LICENSES"
     }
   ],
