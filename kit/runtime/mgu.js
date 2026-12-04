@@ -23,6 +23,7 @@ const path = require('path');
 const { OnlineApp, logging } = require('oap-sdk');
 const themes = require('./themes');
 const { Display } = require('./display');
+const { frameLoop } = require('./loop');
 const { HmiText } = require('./hmi-text');
 const { listSheet } = require('./sheet');
 const { Life } = require('./life');
@@ -164,10 +165,10 @@ class Ui {
         return Promise.race([Promise.resolve(p), slow]).catch((e) => log.warn(what + ': ' + e)).then((v) => { clearTimeout(timer); return v; });
     }
 
-    text(name, text, row, cell) {
+    text(name, text, row, cell, options) {
         const c = this.comp(name);
         if (c && !row && (!cell || cell === 'Text') && this.display) this.display.label(name, text);   // slim bar mirrors it
-        return c ? this._try('text ' + name, this._cnText.set(c, name, row || 0, cell || 'Text', text)) : Promise.resolve();
+        return c ? this._try('text ' + name, this._cnText.set(c, name, row || 0, cell || 'Text', text, options)) : Promise.resolve();
     }
     /** Set several cells of one row: ui.cells('LIST', 3, { Text1stCol: 'a', Text2ndCol: 'b' }) */
     cells(name, row, obj) {
@@ -193,7 +194,7 @@ class Ui {
     /** Click handler; fn({ row, value }) */
     onClick(name, fn) {
         const c = this.comp(name);
-        if (c) c.on('action', (ev) => { log.info('click ' + name); Promise.resolve().then(() => fn(ev || {})).catch((e) => log.error('click ' + name, e)); });
+        if (c) c.on('action', (ev) => { log.info('click ' + name); if (this.display) this.display.wake(); Promise.resolve().then(() => fn(ev || {})).catch((e) => log.error('click ' + name, e)); });
     }
     open(stateName) { this._raise(stateName); return this._try('open ' + stateName, this.rhmi.openState(stateName)); }
     /**
@@ -557,6 +558,16 @@ async function runInner(impl) {
         signals: require('./signals'),
         theme: () => themes.theme(settings.get('theme')),
         /**
+         * hmiLanguage(fn): the car's HMI language ("ru_RU", "en_GB": the SDK's CurrentVehicleUnits, the same source
+         * that picks the string table the HMI shows), null when unknown; fn(lang) when it changes.
+         */
+        hmiLanguage(fn) {
+            const u = app.currentVehicleUnits;
+            if (!u || typeof u.getLanguage !== 'function') return null;
+            if (fn && typeof u.on === 'function') u.on('languageChanged', () => { try { fn(u.getLanguage()); } catch (e) { log.error('language', e); } });
+            try { return u.getLanguage() || null; } catch (e) { return null; }
+        },
+        /**
          * controller.grab(true): the iDrive controller's knob, press and tilt go to this app only
          * (the HMI stops moving its focus or opening its menus); BACK, MENU and the touchscreen
          * still work. Read the controller with signals (FrontCCU). Only while shown; release with
@@ -597,6 +608,10 @@ async function runInner(impl) {
          * the list with the bar in the colour of the selection (no frame round the page).
          */
         onScroll(fn) { display.onScroll = fn; },
+        /** scroll(dy): move what the page shows by dy px (+ = further down: a sheet's list, else a cv.scroll page), as a finger would; false when nothing moved (the controller's touchpad: touchpad.js). */
+        scroll(dy) { return display.scrollPage(dy); },
+        /** pointer.move(dx, dy) / pointer.tap(): the touchpad's pointer (display.js pointerMove); tap() is false when it is on nothing. */
+        pointer: { move(dx, dy) { display.pointerMove(dx, dy); }, tap() { return display.pointerTap(); } },
         /** onSwipe(fn): fn(dx) on a finger dragged sideways over the page where the kit runs the screen (+ = the finger went left, logical px); true when the page moved. A drag is no tap. */
         onSwipe(fn) { display.onSwipe = fn; },
         /**
@@ -608,57 +623,11 @@ async function runInner(impl) {
         canvas(w, h) { return display.canvas(w, h); },
         /**
          * Run fn while screen `stateName` is visible: once per screen refresh (up to 60 fps)
-         * when the GPU renderer shows it, else about `fps` times a second.
+         * when the GPU renderer shows it, else about `fps` times a second. A page unchanged for a while is
+         * looked at every 100 ms (loop.js): kick() the returned handle when data the page shows changes, or
+         * from fn each frame of an animation that must stay smooth.
          */
-        loop(stateName, fps, fn) {
-            let timer = null, on = false, running = false, frames = 0, spent = 0;
-            const gpuOn = () => display.active(stateName);
-            const tick = async () => {
-                timer = null;
-                if (!on || running) return;
-                running = true;
-                const t0 = Date.now();
-                try { await fn(); } catch (e) { log.error('loop ' + stateName, e); }
-                running = false;
-                const dt = Date.now() - t0;
-                frames++; spent += dt;
-                // software frames allocate image and PNG buffers; Node 8 frees them lazily, which lets
-                // memory float up to the platform's limit (the app is then killed). Collect regularly.
-                if (!gpuOn() && frames % 3 === 0 && typeof global.gc === 'function') { try { global.gc(); } catch (e) { /* ignore */ } }
-                if (frames % (gpuOn() ? 600 : 100) === 0) {
-                    const n = gpuOn() ? 600 : 100, tm = ui.timing, png = Math.round(tm.png / n), push = Math.round(tm.push / n), all = (spent / n).toFixed(1);
-                    log.info('loop ' + stateName + ': ' + all + ' ms per frame in JS' + (gpuOn() ? ' (GPU renderer)' : ' (draw ' + Math.max(0, all - png - push) + ', png ' + png + ', hmi ' + push + '; asked for ' + fps + ' fps)'));
-                    spent = 0; tm.png = 0; tm.push = 0;
-                }
-                schedule(dt);
-            };
-            const schedule = (dt) => {
-                if (!on || timer !== null || running) return;
-                if (gpuOn()) {
-                    // the renderer sends a tick when it can take the next frame; if this frame was
-                    // not sent (unchanged), look again shortly
-                    // (a tick normally follows a sent frame; 250 ms is the safety net if none comes)
-                    timer = setTimeout(tick, display.gpu.waiting ? 250 : 16);
-                } else timer = setTimeout(tick, Math.max(15, 1000 / fps - (dt || 0)));
-            };
-            display.onTick(() => {
-                // a tick from the renderer, or the renderer went away (then back to the timer)
-                if (!on || running) return;
-                if (timer !== null) { clearTimeout(timer); timer = null; }
-                if (gpuOn()) tick(); else schedule(0);
-            });
-            const set = (v) => {
-                on = v;
-                if (on && timer === null && !running) timer = setTimeout(tick, 0);
-                if (!on && timer !== null) { clearTimeout(timer); timer = null; }
-            };
-            ui.onVisible((name, v) => { if (name === stateName) set(v); });
-            if (ui.isVisible(stateName)) set(true);
-            return {
-                stop: () => set(false),
-                kick: () => { if (on && !running) { if (timer !== null) clearTimeout(timer); timer = setTimeout(tick, 0); } },
-            };
-        },
+        loop(stateName, fps, fn) { return frameLoop(ui, display, log, stateName, fps, fn); },
     };
 
     // visibility of our states (pauses rendering when the user leaves); the HMI's settings screen too (the

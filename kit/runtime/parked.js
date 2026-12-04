@@ -14,7 +14,8 @@
  * quiet after standing = parked (counting quiet as moving blocked a parked car in Doom 1.4.0),
  * quiet after driving = moving (the safe side) until a speed is read again. Without any real speed
  * (a VM or a bench: none, or "invalid" 65535) the car counts as parked, unless opts.strict:
- * then missing, invalid, stale or nonzero speed counts as moving (video fails closed).
+ * then no speed counts as moving (video: a failed subscription must not show it while driving), and so does a
+ * speed read more than STALE_MS ago (the signal and the 2 s re-read both gone quiet).
  */
 const MAX_KMH = 3, STALE_MS = 5000;
 
@@ -24,14 +25,11 @@ function watch(ctx, log, opts) {
     ctx.signals.watch('de.bmw.infotainment.vehicle.Vehicle2', '1', {
         statusCarSpeed2: (v) => {
             const k = v && v.speedVehicleCentreOfGravity;
-            if (typeof k === 'number' && Number.isFinite(k) && k >= 0 && k < 65535) {
-                speed = k * 0.015625; at = now();
-            } else if (strict) { speed = null; at = 0; }
+            if (typeof k === 'number' && k !== 65535) { speed = k * 0.015625; at = now(); }
         },
     }, log, { pollMs: 2000 }).then((s) => log && log.info('parked check: speed ' + (s.error ? 'error: ' + s.error : 'subscribed')));
     return {
-        moving: () => (speed === null || (strict && (now() < at || now() - at > STALE_MS))
-            ? strict : speed > (strict ? 0 : MAX_KMH)),
+        moving: () => (speed === null || (strict && now() - at > STALE_MS) ? strict : speed > MAX_KMH),
         speed: () => speed,
     };
 }

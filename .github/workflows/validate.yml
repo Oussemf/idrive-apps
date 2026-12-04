@@ -24,6 +24,7 @@ jobs:
           node kit/tools/test_life.js
           node kit/tools/test_parked.js
           node kit/tools/test_qr.js
+          node kit/tools/test_loop.js
           node kit/tools/test_ridetube.js
       - name: Test upstream service
         run: |
@@ -32,6 +33,7 @@ jobs:
           cd native/jap-ridetube-d
           node test/test_ytd.js
           node test/test_thumb.js
+          node test/test_proxy.js
           python3.12 -I test/test_ytfetch.py
   waze-cluster:
     runs-on: ubuntu-24.04
